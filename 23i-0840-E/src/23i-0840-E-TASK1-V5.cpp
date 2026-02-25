@@ -1,0 +1,85 @@
+// Saim_23i-0840_Assignment2
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <fstream>
+#include <chrono>
+#include <omp.h>
+
+using namespace std;
+using namespace std::chrono;
+
+struct Edge {
+    int u, v;
+};
+
+bool compareEdges(const Edge& a, const Edge& b) {
+    if (a.u != b.u) return a.u < b.u;
+    return a.v < b.v;
+}
+
+int main(int argc, char* argv[]) {
+    if (argc < 2) return 1;
+    ifstream file(argv[1]);
+    if (!file.is_open()) return 1;
+    vector<Edge> edges;
+    int u, v, maxId = 0;
+    string line;
+    while (getline(file, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        sscanf(line.c_str(), "%d %d", &u, &v);
+        if (u == v) continue;
+        if (u > v) swap(u, v);
+        edges.push_back({u, v});
+        maxId = max({maxId, u, v});
+    }
+    sort(edges.begin(), edges.end(), compareEdges);
+    edges.erase(unique(edges.begin(), edges.end(), [](const Edge& a, const Edge& b) {
+        return a.u == b.u && a.v == b.v;
+    }), edges.end());
+    int n = maxId + 1;
+    vector<int> degree(n, 0);
+    for (const auto& e : edges) {
+        degree[e.u]++;
+        degree[e.v]++;
+    }
+    auto customOrder = [&](int a, int b) {
+        if (degree[a] != degree[b]) return degree[a] < degree[b];
+        return a < b;
+    };
+    vector<vector<int>> adj(n);
+    for (const auto& e : edges) {
+        if (customOrder(e.u, e.v)) adj[e.u].push_back(e.v);
+        else adj[e.v].push_back(e.u);
+    }
+    for (int i = 0; i < n; i++) sort(adj[i].begin(), adj[i].end());
+    long long triangleCount = 0;
+    auto start = high_resolution_clock::now();
+    #pragma omp parallel for reduction(+:triangleCount) schedule(dynamic, 16)
+    for (int i = 0; i < n; i++) {
+        for (int neighbor : adj[i]) {
+            const int* listA = adj[i].data();
+            const int* listB = adj[neighbor].data();
+            int sizeA = adj[i].size();
+            int sizeB = adj[neighbor].size();
+            int localCount = 0;
+            #pragma omp simd reduction(+:localCount)
+            for (int k = 0; k < sizeA; k++) {
+                int val = listA[k];
+                bool found = false;
+                for (int l = 0; l < sizeB; l++) {
+                    if (listB[l] == val) found = true;
+                }
+                if (found) localCount++;
+            }
+            triangleCount += localCount;
+        }
+    }
+    auto end = high_resolution_clock::now();
+    double elapsed = duration_cast<microseconds>(end - start).count() / 1000000.0;
+    cout << "Number of vertices: " << n << endl;
+    cout << "Number of edges: " << edges.size() << endl;
+    cout << "Total triangle count: " << triangleCount << endl;
+    cout << "Execution time: " << elapsed << " s" << endl;
+    return 0;
+}
