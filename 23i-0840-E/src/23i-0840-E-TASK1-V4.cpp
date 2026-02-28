@@ -1,4 +1,5 @@
 // Saim_23i-0840_Assignment2
+#pragma GCC target("avx2")
 #include <iostream>
 #include <vector>
 #include <algorithm>
@@ -45,9 +46,15 @@ int intersectSIMD(const int* a, int na, const int* b, int nb) {
 }
 
 int main(int argc, char* argv[]) {
-    if (argc < 2) return 1;
+    if (argc < 2) {
+        cout << "Usage: " << argv[0] << " <dataset_file>" << endl;
+        return 1;
+    }
     ifstream file(argv[1]);
-    if (!file.is_open()) return 1;
+    if (!file.is_open()) {
+        cout << "Error: Could not open file " << argv[1] << endl;
+        return 1;
+    }
     vector<Edge> edges;
     int u, v, maxId = 0;
     string line;
