@@ -20,6 +20,8 @@ bool compareEdges(const Edge& a, const Edge& b) {
     return a.v < b.v;
 }
 
+// --- SIMD KERNEL ---
+// This function implements data-level parallelism using AVX2 intrinsics.
 int intersectSIMD(const int* a, int na, const int* b, int nb) {
     int count = 0;
     int i = 0, j = 0;
@@ -88,6 +90,9 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < n; i++) sort(adj[i].begin(), adj[i].end());
     long long triangleCount = 0;
     auto start = high_resolution_clock::now();
+    // --- HYBRID INTEGRATION & OPENMP PARALLELIZATION ---
+    // Outer loop parallelized with OpenMP (Task-level)
+    // Inner intersection vectorized via SIMD Kernel (Data-level)
     #pragma omp parallel for reduction(+:triangleCount) schedule(dynamic, 16)
     for (int i = 0; i < n; i++) {
         for (int neighbor : adj[i]) {
