@@ -25,20 +25,27 @@ bool compareEdges(const Edge& a, const Edge& b) {
 int intersectSIMD(const int* a, int na, const int* b, int nb) {
     int count = 0;
     int i = 0, j = 0;
+    // process 8 elements at once if both lists allow for simd load
     while (i < na && j < nb) {
         if (i + 8 <= na && j + 8 <= nb) {
+            // load neighbors into 256-bit wide simd registers
             __m256i va = _mm256_loadu_si256((__m256i*)&a[i]);
             __m256i vb = _mm256_loadu_si256((__m256i*)&b[j]);
+            // check for matches by rotating one of the registers
             for (int k = 0; k < 8; ++k) {
                 __m256i vcmp = _mm256_cmpeq_epi32(va, vb);
                 int mask = _mm256_movemask_ps(_mm256_castsi256_ps(vcmp));
+                // add the number of matches found to the total count
                 count += __builtin_popcount(mask);
+                // shift bits to perform circular comparison against all neighbors
                 vb = _mm256_permutevar8x32_epi32(vb, _mm256_set_epi32(0, 7, 6, 5, 4, 3, 2, 1));
             }
+            // branch based on max value in blocks to advance efficiently
             if (a[i + 7] < b[j + 7]) i += 8;
             else if (a[i + 7] > b[j + 7]) j += 8;
             else { i += 8; j += 8; }
         } else {
+            // sequential merge fallback for tail elements of the adjacency lists
             if (a[i] == b[j]) { count++; i++; j++; }
             else if (a[i] < b[j]) i++;
             else j++;
@@ -96,6 +103,7 @@ int main(int argc, char* argv[]) {
     #pragma omp parallel for reduction(+:triangleCount) schedule(dynamic, 16)
     for (int i = 0; i < n; i++) {
         for (int neighbor : adj[i]) {
+            // invoke manual avx2 kernel inside each thread context
             triangleCount += intersectSIMD(adj[i].data(), adj[i].size(), adj[neighbor].data(), adj[neighbor].size());
         }
     }

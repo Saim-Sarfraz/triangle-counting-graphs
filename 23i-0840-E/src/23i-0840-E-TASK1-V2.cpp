@@ -19,23 +19,6 @@ bool compareEdges(const Edge& a, const Edge& b) {
     return a.v < b.v;
 }
 
-int intersectOpenMPSIMD(const int* a, int na, const int* b, int nb) {
-    int count = 0;
-    int i = 0, j = 0;
-    while (i < na && j < nb) {
-        if (a[i] == b[j]) {
-            count++;
-            i++;
-            j++;
-        } else if (a[i] < b[j]) {
-            i++;
-        } else {
-            j++;
-        }
-    }
-    return count;
-}
-
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         cout << "Usage: " << argv[0] << " <dataset_file>" << endl;
@@ -86,10 +69,12 @@ int main(int argc, char* argv[]) {
             int sizeA = adj[i].size();
             int sizeB = adj[neighbor].size();
             int localCount = 0;
+            // openmp simd directive to request vectorization of the inner loop
             #pragma omp simd reduction(+:localCount)
             for (int k = 0; k < sizeA; k++) {
                 int val = listA[k];
                 bool found = false;
+                // find intersection by searching for elements of A in B
                 for (int l = 0; l < sizeB; l++) {
                     if (listB[l] == val) found = true;
                 }

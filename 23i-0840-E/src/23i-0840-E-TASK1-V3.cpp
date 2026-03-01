@@ -22,6 +22,7 @@ bool compareEdges(const Edge& a, const Edge& b) {
 int intersectScalar(const int* a, int na, const int* b, int nb) {
     int count = 0;
     int i = 0, j = 0;
+    // linearly advance pointers based on relative list values
     while (i < na && j < nb) {
         if (a[i] == b[j]) { count++; i++; j++; }
         else if (a[i] < b[j]) i++;
@@ -73,9 +74,12 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < n; i++) sort(adj[i].begin(), adj[i].end());
     long long triangleCount = 0;
     auto start = high_resolution_clock::now();
+    
+    // openmp threading to parallelize the main counting iterations
     #pragma omp parallel for reduction(+:triangleCount) schedule(dynamic, 16)
     for (int i = 0; i < n; i++) {
         for (int neighbor : adj[i]) {
+            // apply a standard intersection to count shared neighbors
             triangleCount += intersectScalar(adj[i].data(), adj[i].size(), adj[neighbor].data(), adj[neighbor].size());
         }
     }

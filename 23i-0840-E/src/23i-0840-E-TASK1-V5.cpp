@@ -62,6 +62,8 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < n; i++) sort(adj[i].begin(), adj[i].end());
     long long triangleCount = 0;
     auto start = high_resolution_clock::now();
+    
+    // combine thread parallelism for vertices with simd for adjacency searches
     #pragma omp parallel for reduction(+:triangleCount) schedule(dynamic, 16)
     for (int i = 0; i < n; i++) {
         for (int neighbor : adj[i]) {
@@ -70,10 +72,12 @@ int main(int argc, char* argv[]) {
             int sizeA = adj[i].size();
             int sizeB = adj[neighbor].size();
             int localCount = 0;
+            // request compiler vectorization for the list intersection logic
             #pragma omp simd reduction(+:localCount)
             for (int k = 0; k < sizeA; k++) {
                 int val = listA[k];
                 bool found = false;
+                // find common elements through inner loop scanning
                 for (int l = 0; l < sizeB; l++) {
                     if (listB[l] == val) found = true;
                 }

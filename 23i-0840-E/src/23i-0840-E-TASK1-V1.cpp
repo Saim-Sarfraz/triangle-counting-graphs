@@ -22,20 +22,27 @@ bool compareEdges(const Edge& a, const Edge& b) {
 int intersectSIMD(const int* a, int na, const int* b, int nb) {
     int count = 0;
     int i = 0, j = 0;
+    // process elements in blocks of 8 if possible
     while (i < na && j < nb) {
         if (i + 8 <= na && j + 8 <= nb) {
+            // load 256 bits of data into simd registers
             __m256i va = _mm256_loadu_si256((__m256i*)&a[i]);
             __m256i vb = _mm256_loadu_si256((__m256i*)&b[j]);
+            // perform all-to-all comparison by rotating one register
             for (int k = 0; k < 8; ++k) {
                 __m256i vcmp = _mm256_cmpeq_epi32(va, vb);
                 int mask = _mm256_movemask_ps(_mm256_castsi256_ps(vcmp));
+                // count set bits in comparison mask to identify matches
                 count += __builtin_popcount(mask);
+                // rotate the register to compare next set of pairs
                 vb = _mm256_permutevar8x32_epi32(vb, _mm256_set_epi32(0, 7, 6, 5, 4, 3, 2, 1));
             }
+            // decide which block to advance based on tail values
             if (a[i + 7] < b[j + 7]) i += 8;
             else if (a[i + 7] > b[j + 7]) j += 8;
             else { i += 8; j += 8; }
         } else {
+            // fallback to scalar intersection for remaining elements
             if (a[i] == b[j]) { count++; i++; j++; }
             else if (a[i] < b[j]) i++;
             else j++;
