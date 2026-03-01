@@ -20,8 +20,6 @@ Prior to implementation, the target machine's architectural capabilities were an
     - **SIMD Lanes:** Supports 8 lanes for 32-bit signed integers per vector register.
 - **Compiler:** GCC (g++) with `-O3 -mavx2 -march=native -fopenmp` flags.
 
-Based on this discovery, 8 OpenMP threads were used for all parallel experiments to maximize hardware utilization, and 256-bit AVX2 intrinsics were chosen as the primary SIMD target.
-
 ### 2.2 External Libraries and Dependencies
 The project relies strictly on the standard C++ library and compiler-provided headers to maintain portability and performance:
 - **`immintrin.h`**: Provides access to AVX2/SIMD intrinsics.
@@ -76,7 +74,7 @@ The hybrid algorithm (Version 4 and 5) marries both levels of parallelism:
 - **Outer Loop (Task Parallelism):** OpenMP threads partition the work across vertices.
 - **Inner Kernel (Data Parallelism):** The intersection of adjacency lists is accelerated using either SIMD intrinsics (V4) or OpenMP SIMD directives (V5).
 
-## 7. Experimental Methodology
+## 8. Experimental Methodology
 Three datasets were chosen for evaluation:
 1.  **Email-Eu-core:** A small real-world institution network.
 2.  **Facebook_combined:** A medium social network dataset.
@@ -84,37 +82,23 @@ Three datasets were chosen for evaluation:
 
 The programs reported vertex/edge counts, total triangles, and execution time averaged across runs. Correctness was verified against known ground truth for each dataset.
 
-## 8. Performance Results
-Performance was evaluated across five variants:
-1.  **V1:** SIMD Intrinsics only (Sequential).
-2.  **V2:** OpenMP SIMD only (Sequential).
-3.  **V3:** OpenMP Threading only (Parallel).
-4.  **V4:** Hybrid SIMD (Intrinsics) + OpenMP.
-5.  **V5:** Hybrid OpenMP SIMD + OpenMP.
+## 9. Performance Results and Critical Analysis
 
-### 8.1 Results Table
+### 9.1 Results Table
 | Dataset | Vertices | Edges | Triangles | V0 (s) | V1 (s) | V2 (s) | V3 (s) | V4 (s) | V5 (s) |
 |---|---|---|---|---|---|---|---|---|---|
 | **Email-Eu-core** | 1,005 | 16,064 | 105,461 | 0.0128 | 0.0056 | 0.0183 | 0.0031 | **0.0018** | 0.0034 |
 | **Facebook_combined** | 4,039 | 88,234 | 1,612,010 | 0.0894 | 0.0427 | 0.3807 | 0.0125 | **0.0083** | 0.0612 |
 | **Cit-Patents** | 6,009,555 | 16,518,947 | 7,515,023 | 12.441 | 6.6803 | 8.1889 | **0.8501** | 0.8868 | 1.0261 |
 
-## 9. Critical Analysis and Discussion
-
-### 9.1 Achieved Speedup (Relative to V0 Baseline)
-The speedup is calculated as $S = \text{Time}_{V0} / \text{Time}_{Vx}$, where a value $> 1.0$ indicates an improvement.
+### 9.2 Achieved Speedup (Relative to V0 Baseline)
+$S = \text{Time}_{V0} / \text{Time}_{Vx}$
 
 | Dataset | V1 (SIMD) | V2 (OMP SIMD) | V3 (Threads) | V4 (Hybrid I) | V5 (Hybrid II) |
 |---|---|---|---|---|---|
 | **Email-Eu-core** | 2.29x | 0.70x | 4.13x | **7.11x** | 3.76x |
 | **Facebook_combined** | 2.09x | 0.23x | 7.15x | **10.77x** | 1.46x |
 | **Cit-Patents** | 1.86x | 1.52x | **14.63x** | 14.03x | 12.12x |
-
-### 9.2 Critical Analysis of Results
-- **SIMD Efficiency (V1 vs V0):** Manual SIMD intrinsics consistently provide a ~2x speedup over the scalar baseline. This is stable across all datasets because it targets the most fundamental computation (intersection).
-- **OpenMP SIMD Failure (V2):** On smaller datasets (Email, Facebook), the OpenMP SIMD version (V2) is actually **slower** than the sequential baseline. This is due to the overhead of setting up the SIMD environment combined with the compiler's inability to optimize the non-linear list merging logic effectively.
-- **Scaling on Large Graphs (Cit-Patents):** For the largest dataset, the multi-threaded versions (V3, V4, V5) show massive gains of **12x to 14x**. This demonstrates that task-level parallelism (distributing vertices across cores) is the most powerful optimization for large-scale graph analytics.
-- **Hybrid Performance:** V4 (Intrinsics + Threads) is the overall winner for small to medium graphs. However, on Cit-Patents, V3 (Threads only) slightly edged it out, suggesting that for extremely sparse lists, the overhead of SIMD intrinsics may marginally exceed the performance gain.
 
 ### 9.3 Threading vs Hybrid Scalability
 The scaling performance was further evaluated by varying the number of OpenMP threads for the **V3 (Parallel Only)** variant on the `Facebook_combined` dataset.
@@ -129,7 +113,7 @@ The scaling performance was further evaluated by varying the number of OpenMP th
 #### Analysis:
 The results indicate **near-linear scaling** from 1 to 4 threads. As the number of threads reaches 8 (the limit of our hardware threads), the observed scaling reaches **6.4x**. While an **ideal linear speedup** would be 8x, the recorded 6.4x is a high-efficiency result for consumer-grade hardware (i5-1035G1). The slight taper is attributed to **hyper-threading overhead** and shared L3 cache contention observed during the benchmarks.
 
-The **Hybrid I (V4)** version emerged as the fastest...
+The **Hybrid I (V4)** version emerged as the fastest on smaller to medium datasets (Email, Facebook). It successfully combines the 8x width of SIMD with the 8x threading capability. However, on the very large **Cit-Patents** dataset, V3 (Threading only) was slightly faster than V4. This is likely due to:
 1.  **Memory Bandwidth Contention:** As 8 threads simultaneously pull large adjacency lists from memory, the system becomes memory-bound rather than compute-bound.
 2.  **SIMD Overhead on Sparse Data:** The Cit-Patents graph has a low average degree. The overhead of setting up SIMD registers for very small list intersections can negate the performance gain.
 
